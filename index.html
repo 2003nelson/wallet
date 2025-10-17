@@ -1,0 +1,2294 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Wallet UI</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carga de D3.js para el gráfico -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        /* Configuración de la fuente Inter y el fondo principal */
+        :root {
+            --light-blue-bg: #FFFFFF; /* Fondo Blanco Limpio */
+            --dark-text-color: #1F2937; /* Texto oscuro para el modo claro */
+            /* Degradado de la Tarjeta Principal: Azul Claro (#00BFFF) a Rosa (#FF69B4) */
+            --card-gradient: linear-gradient(135deg, #00BFFF 0%, #FF69B4 100%); 
+            /* Nuevo degradado rojo para la tarjeta de ejemplo */
+            --card-red-gradient: linear-gradient(135deg, #FF4500 0%, #B22222 100%); 
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--dark-text-color);
+            display: flex;
+            justify-content: center;
+            /* SE AUMENTA EL PADDING INFERIOR A 6.5rem para asegurar que el contenido final no sea tapado por el menú fijo */
+            padding-bottom: 6.5rem; 
+            overflow-x: hidden;
+            position: relative;
+            min-height: 100vh;
+            
+            /* ------------------------------------------- */
+            /* FONDO GLOBAL MODERNIZADO (Como la imagen) */
+            /* ------------------------------------------- */
+            background: #FFFFFF; /* Base blanca */
+            /* Aplicar un fondo sutil con gradientes circulares y colores claros */
+            background-image: radial-gradient(circle at 10% 10%, rgba(208, 240, 255, 0.5) 0%, transparent 40%),
+                              radial-gradient(circle at 90% 40%, rgba(230, 210, 255, 0.4) 0%, transparent 40%);
+            background-size: 150% 150%; /* Asegura que las formas sean suaves y grandes */
+        }
+
+        .main-container {
+            width: 100%;
+            max-width: 420px; /* Típico ancho de móvil */
+            padding: 0 1rem;
+            transition: filter 0.3s;
+            position: relative;
+            z-index: 10;
+            background-color: transparent; 
+        }
+        
+        /* ------------------------------------------- */
+        /* SPLASH SCREEN STYLES AND ANIMATIONS - INGENIOSO */
+        /* ------------------------------------------- */
+        #splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column; /* Para centrar Dinoti y el icono */
+            justify-content: center;
+            align-items: center;
+            background: #FFFFFF; /* Fondo blanco sólido para el splash */
+            z-index: 1000; /* Asegura que esté por encima de todo */
+            transition: opacity 0.4s ease-out;
+        }
+
+        .splash-hidden {
+            opacity: 0 !important;
+            pointer-events: none;
+        }
+        
+        .splash-text {
+            font-size: 3rem;
+            font-weight: 800;
+            color: #6D28D9; /* Color Púrpura (similar al Dinoti) */
+            opacity: 0;
+            transform: translateY(10px);
+            animation: text-fade-in 0.8s ease-out 0.8s forwards; /* Aparece después del icono */
+        }
+        
+        @keyframes text-fade-in {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Animación de Dibujo SVG para el icono de billetera */
+        .wallet-icon-path {
+            stroke-dasharray: 400; /* Longitud máxima de la línea */
+            stroke-dashoffset: 400; /* Oculta la línea inicialmente */
+            animation: draw-logo 1.5s ease-in-out forwards; /* La animación de dibujo */
+        }
+
+        @keyframes draw-logo {
+            to {
+                stroke-dashoffset: 0; /* Muestra la línea completamente */
+            }
+        }
+        
+        /* ------------------------------------------- */
+        /* RESTO DE ESTILOS (Sin cambios) */
+        /* ------------------------------------------- */
+
+        .fixed-header-area {
+            position: relative; 
+            z-index: 1; 
+            background-color: transparent;
+            padding: 0;
+            box-shadow: none;
+            max-width: none;
+            width: auto;
+            margin: 0;
+        }
+
+        .gradient-card {
+            background: var(--card-gradient);
+            box-shadow: 0 20px 40px rgba(0, 191, 255, 0.4);
+        }
+         /* Nueva clase para el diseño de tarjeta roja */
+        .card-red {
+            background: var(--card-red-gradient);
+            box-shadow: 0 15px 30px rgba(255, 69, 0, 0.5);
+        }
+        /* Estilos para el texto de saldo grande */
+        .balance-text {
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+        /* Iconos simples usando SVG o una biblioteca de íconos para el ejemplo */
+        .icon-circle {
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9999px;
+            background-color: rgba(0, 0, 0, 0.05); /* Fondo de icono más claro y sutil */
+            color: var(--dark-text-color); /* Color de icono oscuro */
+        }
+        /* Animación de micro-interacción para botones */
+        .action-button:active {
+            transform: scale(0.95);
+            transition: transform 0.1s ease-out;
+        }
+
+        /* ------------------------------------------- */
+        /* ESTILOS MODERNOS PARA CAJONES LATERALES (DRAWERS) */
+        /* ------------------------------------------- */
+        .drawer {
+            position: fixed;
+            top: 0;
+            width: 85%;
+            max-width: 300px;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.95); /* Fondo blanco semitransparente */
+            /* Efecto "Frosted Glass" (Cristal Esmerilado) */
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 50;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94); /* Transición más fluida */
+            overflow-y: auto;
+        }
+        .drawer-left {
+            left: 0;
+            transform: translateX(-100%);
+            border-right: 1px solid #eee; /* Borde sutil */
+        }
+        .drawer-right {
+            right: 0;
+            transform: translateX(100%);
+            border-left: 1px solid #eee; /* Borde sutil */
+        }
+        .drawer-open {
+            transform: translateX(0);
+        }
+
+        /* ------------------------------------------- */
+        /* ESTILOS PARA MODALES CENTRADOS */
+        /* ------------------------------------------- */
+        .crypto-modal, .action-modal, .add-asset-modal, .manage-assets-modal, .functional-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.9); /* Inicialmente encogido y centrado */
+            opacity: 0;
+            pointer-events: none;
+            width: 90%;
+            max-width: 380px; /* Tamaño ideal para móvil */
+            background-color: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            z-index: 60; 
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            padding: 1.5rem;
+            transition: all 0.3s ease-out;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal-open {
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        /* ------------------------------------------- */
+        /* ESTILOS DE NOTIFICACIÓN (TOAST) */
+        /* ------------------------------------------- */
+        #toast-notification {
+            position: fixed;
+            bottom: 6rem; /* Arriba de la barra de navegación */
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 70;
+            background-color: #1F2937; /* Fondo oscuro */
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border-radius: 9999px; /* Píldora */
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
+            transition: opacity 0.3s ease-in-out;
+        }
+        .toast-show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* ------------------------------------------- */
+        /* ESTILOS DE OVERLAY */
+        /* ------------------------------------------- */
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.4);
+            z-index: 40;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease-in-out;
+        }
+        .overlay-active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        /* Estilo para los elementos de lista en los drawers */
+        .drawer-item {
+            display: flex;
+            align-items: center;
+            padding: 1rem;
+            border-radius: 0.75rem; /* rounded-xl */
+            transition: background-color 0.2s;
+            cursor: pointer;
+        }
+        /* Estilo para el contenedor de vistas */
+        .view-content {
+            display: none;
+            animation: fadeIn 0.4s ease-out;
+        }
+        .view-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Carrusel de tarjetas simple */
+        .card-carousel {
+            display: flex;
+            overflow-x: scroll;
+            scroll-snap-type: x mandatory;
+            padding-bottom: 1rem;
+            -webkit-overflow-scrolling: touch;
+        }
+        .card-slide {
+            flex: 0 0 90%; /* Ocupa el 90% del ancho */
+            scroll-snap-align: center;
+            margin-right: 1rem;
+        }
+        /* Estilo para el ítem reordenable simulado */
+        .reorder-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem;
+            background-color: white;
+            border-radius: 0.75rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            margin-bottom: 0.5rem;
+            cursor: grab;
+        }
+        
+        /* ESTILO ESPECÍFICO DEL BOTÓN GRANDE DE ACCIÓN (Confirmar Comprar/Vender) */
+        .confirm-btn {
+            height: 3.5rem; /* Tamaño vertical grande (48px - 56px es ideal para touch) */
+            font-size: 1.125rem; /* Texto un poco más grande */
+            font-weight: 700;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2); /* Sombra para resaltar */
+            transition: all 0.2s;
+        }
+        .confirm-btn:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'light-bg': '#F8FAFC', 
+                        'card-light': '#FFFFFF',
+                        'dark-text': '#1F2937',
+                        'soft-text': '#6B7280',
+                        'accent-green': '#059669',
+                        'accent-red': '#DC2626',
+                        'crypto-icon': '#E5E7EB',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Configuración e inicialización de Firebase -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables for Firebase access
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let app, db, auth, userId;
+
+        async function initializeFirebase() {
+            if (!firebaseConfig) {
+                console.error("Firebase configuration is missing.");
+                return;
+            }
+            
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            // Set Firestore logging for debugging
+            setLogLevel('Debug');
+            
+            // Try to set session persistence (optional but good practice)
+            try {
+                await setPersistence(auth, browserSessionPersistence);
+            } catch (e) {
+                console.warn("Could not set browser session persistence:", e);
+            }
+            
+            try {
+                let userCredential;
+                if (initialAuthToken) {
+                    userCredential = await signInWithCustomToken(auth, initialAuthToken);
+                    console.log("Signed in with custom token:", userCredential.user.uid);
+                } else {
+                    userCredential = await signInAnonymously(auth);
+                    console.log("Signed in anonymously:", userCredential.user.uid);
+                }
+                userId = userCredential.user.uid;
+            } catch (error) {
+                console.error("Firebase authentication failed:", error);
+                userId = 'auth-failed-' + crypto.randomUUID(); // Fallback ID
+            }
+            
+            console.log(`App ID: ${appId}, User ID: ${userId}`);
+            
+            // NOTE: La llamada a changeView('home') ahora se hace después del timeout del splash screen
+        }
+
+        initializeFirebase();
+    </script>
+</head>
+<body class="bg-light-bg">
+
+    <!-- SPLASH SCREEN: ANIMACIÓN MÁS INGENIOSA -->
+    <div id="splash-screen">
+        <svg width="100" height="100" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="text-purple-600 mb-4">
+            <!-- Icono de Billetera (Trazado para animación de dibujo) -->
+            <path class="wallet-icon-path" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <h1 class="splash-text">Dinoti</h1>
+    </div>
+
+    <!-- Overlay para cerrar los drawers y modales al hacer clic fuera -->
+    <div id="overlay" class="overlay" onclick="closeAllDrawers()"></div>
+
+    <!-- 1. Menú de Criptoactivos (Drawer Izquierdo) - MODERNO -->
+    <div id="crypto-menu" class="drawer drawer-left p-6">
+        
+        <!-- Header del Menú -->
+        <div class="flex justify-between items-center mb-6 border-b pb-4 border-gray-100">
+            <h2 class="text-xl font-bold text-dark-text">Criptoactivos</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        
+        <p class="text-sm text-soft-text mb-6">Ver y gestionar tus saldos actuales.</p>
+        
+        <!-- Lista de Criptos (Mock Data) - Al hacer click, abre el modal centrado -->
+        <div class="space-y-3">
+            <!-- Crypto Item: Bitcoin -->
+            <div class="drawer-item justify-between hover:bg-gray-100" onclick="openCryptoDetails('Bitcoin', '0.035 BTC', '+1.5%', '₿', '#F7931A', 55000)">
+                <div class="flex items-center">
+                    <div class="w-10 h-10 flex items-center justify-center rounded-full bg-yellow-400 text-white mr-4 text-lg font-bold shadow-md">
+                        ₿
+                    </div>
+                    <div>
+                        <p class="font-semibold text-dark-text">Bitcoin</p>
+                        <p class="text-xs text-soft-text">0.035 BTC</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span class="font-bold text-dark-text">$2,100</span>
+                    <p class="text-xs text-green-500 font-medium">+1.5%</p>
+                </div>
+            </div>
+
+            <!-- Crypto Item: Ethereum -->
+            <div class="drawer-item justify-between hover:bg-gray-100" onclick="openCryptoDetails('Ethereum', '1.5 ETH', '-0.8%', 'Ξ', '#8A2BE2', 3500)">
+                <div class="flex items-center">
+                    <div class="w-10 h-1- flex items-center justify-center rounded-full bg-gray-500 text-white mr-4 text-lg font-bold shadow-md">
+                        Ξ
+                    </div>
+                    <div>
+                        <p class="font-semibold text-dark-text">Ethereum</p>
+                        <p class="text-xs text-soft-text">1.5 ETH</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span class="font-bold text-dark-text">$1,775</span>
+                    <p class="text-xs text-red-500 font-medium">-0.8%</p>
+                </div>
+            </div>
+
+            <!-- Crypto Item: USDC -->
+            <div class="drawer-item justify-between hover:bg-gray-100" onclick="openCryptoDetails('Stablecoin', '1,000 USDC', '0.0%', '$', '#2A72E5', 1.00)">
+                <div class="flex items-center">
+                    <div class="w-10 h-10 flex items-center justify-center rounded-full bg-blue-500 text-white mr-4 text-lg font-bold shadow-md">
+                        $
+                    </div>
+                    <div>
+                        <p class="font-semibold text-dark-text">Stablecoin</p>
+                        <p class="text-xs text-soft-text">1,000 USDC</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span class="font-bold text-dark-text">$1,000</span>
+                    <p class="text-xs text-soft-text font-medium">0.0%</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Botón de Acción Adicional: Abre el nuevo modal -->
+        <button class="mt-8 w-full py-3 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors shadow-lg shadow-purple-300" onclick="openAddAssetModal()">
+            Añadir Nuevo Activo
+        </button>
+
+    </div>
+
+    <!-- 2. Menú de Ajustes Rápidos (Drawer Derecho) - MODERNO -->
+    <div id="settings-menu" class="drawer drawer-right p-6">
+        
+        <!-- Header del Menú -->
+        <div class="flex justify-between items-center mb-6 border-b pb-4 border-gray-100">
+            <h2 class="text-xl font-bold text-dark-text">Configuración</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2300/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        
+        <!-- Opciones (Mock Data) - Diseño Modernizado -->
+        <div class="space-y-2">
+            
+            <!-- Seguridad y Biometría -->
+            <button class="drawer-item hover:bg-gray-100 w-full justify-start" onclick="openSettingsModal('Seguridad y Biometría')">
+                <span class="text-2xl mr-4">🔒</span>
+                <span class="font-medium text-dark-text">Seguridad y Biometría</span>
+            </button>
+            
+            <!-- Notificaciones -->
+            <button class="drawer-item hover:bg-gray-100 w-full justify-start" onclick="openSettingsModal('Notificaciones')">
+                <span class="text-2xl mr-4">🔔</span>
+                <span class="font-medium text-dark-text">Notificaciones</span>
+            </button>
+            
+            <!-- Apariencia (Tema) -->
+            <button class="drawer-item hover:bg-gray-100 w-full justify-start" onclick="openSettingsModal('Apariencia (Tema)')">
+                <span class="text-2xl mr-4">🌙</span>
+                <span class="font-medium text-dark-text">Apariencia (Tema)</span>
+            </button>
+             
+            <!-- Centro de Ayuda -->
+            <button class="drawer-item hover:bg-gray-100 w-full justify-start" onclick="openSettingsModal('Centro de Ayuda')">
+                <span class="text-2xl mr-4">💬</span>
+                <span class="font-medium text-dark-text">Centro de Ayuda</span>
+            </button>
+
+            <!-- Separador -->
+            <div class="h-px bg-gray-200 my-4"></div>
+
+            <!-- Cerrar Sesión (Modal de Confirmación) -->
+            <button class="drawer-item w-full justify-start hover:bg-red-50 text-red-600 mt-4" onclick="openFunctionalModal('logout-modal')">
+                <span class="text-2xl mr-4">❌</span>
+                <span class="font-semibold">Cerrar Sesión</span>
+            </button>
+        </div>
+    </div>
+
+
+    <div class="main-container w-full" id="main-content">
+
+        <!-- ÁREA QUE AHORA SE DESPLAZA: HEADER Y TARJETA DE SALDO -->
+        <div class="fixed-header-area">
+            <!-- Header -->
+            <header class="flex justify-between items-center pt-8 pb-6">
+                
+                <!-- Contenedor del Título y Saludo -->
+                <div class="flex flex-col">
+                    <div class="flex items-center space-x-2">
+                        <!-- Nuevo Nombre (Dinoti) e Icono de Wallet -->
+                        <h1 id="main-header-title" class="text-2xl font-bold text-dark-text">Dinoti</h1>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                        </svg>
+                    </div>
+                    <!-- Saludo -->
+                    <p class="text-sm text-soft-text mt-0.5">Buenos días</p>
+                </div>
+
+                <div class="flex space-x-3">
+                    <!-- Icono de perfil/cripto (ABRE MENÚ DE CRIPTOS) -->
+                    <button id="open-crypto-menu" onclick="openDrawer('crypto-menu')" class="icon-circle text-dark-text">
+                         <!-- ÍCONO DE MONEDA CRIPTO GENERAL -->
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8V6m0 10v2" />
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M5 9.778c0-1.287.697-2.43 1.748-3.072L12 3m7 3.706c1.051.642 1.748 1.785 1.748 3.072 0 4.137-5.58 7.5-10.748 7.5-5.168 0-10.748-3.363-10.748-7.5" />
+                        </svg>
+                    </button>
+                    <!-- ICONO DE AJUSTES ELIMINADO -->
+                </div>
+            </header>
+
+            <!-- Tarjeta de Saldo Principal -->
+            <div class="gradient-card p-6 rounded-3xl mb-8 transform transition-all duration-300 hover:scale-[1.02] relative overflow-hidden">
+                <!-- Saldo Total (Elemento principal) -->
+                <p class="text-white text-opacity-80 text-sm mb-1">Saldo Total</p>
+                <p class="balance-text text-white mb-4">$3,875</p>
+
+                <!-- Campos de Tarjeta Bancaria con tu información -->
+                <div class="mt-8 text-white text-sm">
+                    <p class="text-xs opacity-70 mb-1">Número de Tarjeta</p>
+                    <p class="font-mono text-xl tracking-widest mb-4">8060 5040 2030 3020</p>
+                    
+                    <div class="flex justify-between items-end">
+                        <div>
+                            <p class="text-xs opacity-70">Titular</p>
+                            <p class="font-semibold text-lg uppercase">NELSON CONTRERAS</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xs opacity-70">Vence al</p>
+                            <p class="font-mono text-lg font-semibold">05/27</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Simulación de chip de tarjeta -->
+                <div class="absolute top-6 right-6 w-10 h-8 bg-yellow-400 rounded-md shadow-inner flex items-center justify-center">
+                    <div class="w-3 h-3 bg-yellow-600 rounded-full"></div>
+                </div>
+            </div>
+        </div>
+        <!-- FIN ÁREA NO FIJA -->
+        
+        <!-- CONTENEDOR DE VISTAS DINÁMICAS -->
+        <div id="view-container" class="pt-4">
+
+            <!-- VISTA 1: INICIO (HOME) -->
+            <div id="view-home" class="view-content active">
+                <!-- Botones de Acción Rápida -->
+                <div class="flex justify-between items-center mb-8 bg-card-light p-4 rounded-xl shadow-lg border border-gray-100">
+                    <!-- Botón 1: Enviar -->
+                    <button class="action-button flex flex-col items-center p-2 rounded-xl transition-all hover:bg-gray-100" onclick="openTransactionModal('Enviar')">
+                        <div class="icon-circle bg-gray-200 mb-1 text-dark-text">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                            </svg>
+                        </div>
+                        <span class="text-xs text-dark-text mt-1">Enviar</span>
+                    </button>
+        
+                    <!-- Botón 2: Recibir -->
+                    <button class="action-button flex flex-col items-center p-2 rounded-xl transition-all hover:bg-gray-100" onclick="openTransactionModal('Recibir')">
+                        <div class="icon-circle bg-gray-200 mb-1 text-dark-text">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                            </svg>
+                        </div>
+                        <span class="text-xs text-dark-text mt-1">Recibir</span>
+                    </button>
+        
+                    <!-- Botón 3: Recargar -->
+                    <button class="action-button flex flex-col items-center p-2 rounded-xl transition-all hover:bg-gray-100" onclick="openTransactionModal('Recargar')">
+                        <div class="icon-circle bg-gray-200 mb-1 text-dark-text">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356-2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                            </svg>
+                        </div>
+                        <span class="text-xs text-dark-text mt-1">Recargar</span>
+                    </button>
+        
+                     <!-- Botón 4: Más Opciones -->
+                    <button class="action-button flex flex-col items-center p-2 rounded-xl transition-all hover:bg-gray-100" onclick="openTransactionModal('Más')">
+                        <div class="icon-circle bg-gray-200 mb-1 text-dark-text">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                            </svg>
+                        </div>
+                        <span class="text-xs text-dark-text mt-1">Más</span>
+                    </button>
+                </div>
+        
+                <!-- Sección de Transacciones Recientes -->
+                <h2 class="text-xl font-semibold text-dark-text mb-4">Transacciones Recientes</h2>
+        
+                <div class="space-y-4">
+                    <!-- Transacción 1: Coffee (Gasto) -->
+                    <div class="flex justify-between items-center bg-card-light p-4 rounded-xl shadow-md border border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors"
+                         onclick="openDetailsModal('Café de la Mañana', '-$5.00', 'Gasto con Tarjeta', 'Comida y Bebidas', 'Hoy, 8:30 AM', '3020', 'TRX-20251016-001', 'red', '☕')">
+                        <div class="flex items-center">
+                            <div class="icon-circle bg-red-500/10 mr-4 text-red-600">
+                                <!-- Icono de café/comida -->
+                                <span class="text-xl">☕</span>
+                            </div>
+                            <div>
+                                <p class="text-dark-text font-medium">Café de la Mañana</p>
+                                <p class="text-soft-text text-sm">Hoy, 8:30 AM</p>
+                            </div>
+                        </div>
+                        <span class="text-accent-red font-semibold">-$5.00</span>
+                    </div>
+        
+                    <!-- Transacción 2: Salario (Ingreso) -->
+                    <div class="flex justify-between items-center bg-card-light p-4 rounded-xl shadow-md border border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors"
+                         onclick="openDetailsModal('Transferencia Salarial', '+$1,500', 'Transferencia Recibida', 'Ingreso', 'Ayer, 4:00 PM', 'N/A', 'TRX-20251015-002', 'green', '💰')">
+                        <div class="flex items-center">
+                            <div class="icon-circle bg-green-500/10 mr-4 text-accent-green">
+                                 <!-- Icono de dinero/ingreso -->
+                                <span class="text-xl">💰</span>
+                            </div>
+                            <div>
+                                <p class="text-dark-text font-medium">Transferencia Salarial</p>
+                                <p class="text-soft-text text-sm">Ayer, 4:00 PM</p>
+                            </div>
+                        </div>
+                        <span class="text-accent-green font-semibold">+$1,500</span>
+                    </div>
+        
+                    <!-- Transacción 3: Suscripción (Gasto) -->
+                    <div class="flex justify-between items-center bg-card-light p-4 rounded-xl shadow-md border border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors"
+                         onclick="openDetailsModal('Suscripción Streaming', '-$12.99', 'Débito Automático', 'Suscripciones', '1 Octubre', '3020', 'TRX-20251001-003', 'red', '📺')">
+                        <div class="flex items-center">
+                            <div class="icon-circle bg-blue-500/10 mr-4 text-blue-600">
+                                <!-- Icono de suscripción/entretenimiento -->
+                                <span class="text-xl">📺</span>
+                            </div>
+                            <div>
+                                <p class="text-dark-text font-medium">Suscripción Streaming</p>
+                                <p class="text-soft-text text-sm">1 Octubre</p>
+                            </div>
+                        </div>
+                        <span class="text-accent-red font-semibold">-$12.99</span>
+                    </div>
+        
+                    <!-- Transacción 4: Regalo (Ingreso) -->
+                    <div class="flex justify-between items-center bg-card-light p-4 rounded-xl shadow-md border border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors"
+                         onclick="openDetailsModal('Regalo de Cumpleaños', '+$50', 'Transferencia Recibida', 'Regalos', '28 Septiembre', 'N/A', 'TRX-20250928-004', 'green', '🎁')">
+                        <div class="flex items-center">
+                            <div class="icon-circle bg-yellow-500/10 mr-4 text-yellow-600">
+                                <!-- Icono de regalo -->
+                                <span class="text-xl">🎁</span>
+                            </div>
+                            <div>
+                                <p class="text-dark-text font-medium">Regalo de Cumpleaños</p>
+                                <p class="text-soft-text text-sm">28 Septiembre</p>
+                            </div>
+                        </div>
+                        <span class="text-accent-green font-semibold">+$50</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VISTA 2: ANÁLISIS (ANALYTICS) -->
+            <div id="view-analytics" class="view-content">
+                <h2 class="text-xl font-bold text-dark-text mb-4">Análisis de Gastos</h2>
+
+                <!-- Selector de Periodo -->
+                <div class="flex justify-center mb-6">
+                    <div class="inline-flex rounded-xl bg-white p-1 border border-gray-200">
+                        <button class="px-3 py-1 text-sm font-semibold rounded-lg bg-purple-100 text-purple-600">Mes</button>
+                        <button class="px-3 py-1 text-sm font-medium rounded-lg text-soft-text hover:bg-gray-100">Semana</button>
+                        <button class="px-3 py-1 text-sm font-medium rounded-lg text-soft-text hover:bg-gray-100">Año</button>
+                    </div>
+                </div>
+
+                <!-- Resumen de Mes -->
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="bg-card-light p-4 rounded-xl shadow-md border border-gray-100">
+                        <p class="text-soft-text text-sm">Ingresos (Mes)</p>
+                        <p class="text-2xl font-bold text-accent-green">$4,200</p>
+                    </div>
+                    <div class="bg-card-light p-4 rounded-xl shadow-md border border-gray-100">
+                        <p class="text-soft-text text-sm">Gastos (Mes)</p>
+                        <p class="text-2xl font-bold text-accent-red">-$850</p>
+                    </div>
+                </div>
+
+                <!-- Gráfico de Distribución (Simulado con SVG simple) -->
+                <div class="bg-card-light p-4 rounded-xl shadow-md border border-gray-100 mb-8">
+                    <h3 class="font-semibold text-dark-text mb-4">Categorías Principales</h3>
+                    <div class="flex flex-col space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-soft-text">Comida 🍔</span>
+                            <div class="w-2/3 h-2 bg-red-400 rounded-full" style="width: 40%;"></div>
+                            <span class="font-semibold text-dark-text">40%</span>
+                        </div>
+                         <div class="flex justify-between items-center">
+                            <span class="text-soft-text">Suscripciones 📺</span>
+                            <div class="w-2/3 h-2 bg-blue-400 rounded-full" style="width: 25%;"></div>
+                            <span class="font-semibold text-dark-text">25%</span>
+                        </div>
+                         <div class="flex justify-between items-center">
+                            <span class="text-soft-text">Cripto Inversión ₿</span>
+                            <div class="w-2/3 h-2 bg-yellow-400 rounded-full" style="width: 15%;"></div>
+                            <span class="font-semibold text-dark-text">15%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VISTA 3: TARJETAS (CARDS) -->
+            <div id="view-cards" class="view-content">
+                <h2 class="text-xl font-bold text-dark-text mb-6">Mis Tarjetas</h2>
+                
+                <div class="card-carousel">
+                    <!-- Tarjeta 1 (Física - Diseño basado en la imagen de referencia) -->
+                    <div class="card-slide card-red p-6 rounded-3xl flex flex-col justify-between h-56 shadow-2xl relative overflow-hidden">
+                        
+                        <!-- Logo Master Card (Simulado) y Chip -->
+                        <div class="absolute top-6 left-6 w-10 h-10 bg-white rounded-full opacity-30"></div>
+                        <div class="absolute top-6 left-12 w-10 h-10 bg-yellow-500 rounded-full opacity-30 mix-blend-multiply"></div>
+                        <span class="text-white text-xl font-extrabold absolute top-6 right-6">Master Card</span>
+                        
+                        <div class="absolute top-20 right-6 w-10 h-8 bg-yellow-400 rounded-md shadow-inner flex items-center justify-center">
+                            <div class="w-3 h-3 bg-yellow-600 rounded-full"></div>
+                        </div>
+
+                        <!-- Número, Nombre y Vencimiento -->
+                        <div class="mt-20 text-white text-sm">
+                            <p class="text-xs opacity-70 mb-1">Número de Tarjeta</p>
+                            <p class="font-mono text-xl tracking-widest mb-4">8060 5040 2030 3020</p>
+                            
+                            <div class="flex justify-between items-end">
+                                <div>
+                                    <p class="text-xs opacity-70">Titular</p>
+                                    <p class="font-semibold text-lg uppercase">NELSON CONTRERAS</p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-xs opacity-70">Vence al</p>
+                                    <p class="font-mono text-lg font-semibold">05/27</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tarjeta 2 (Virtual) -->
+                     <div class="card-slide p-6 rounded-3xl flex flex-col justify-between h-56 bg-gray-700 text-white shadow-2xl ml-4">
+                        <div class="flex justify-between items-start">
+                            <span class="text-white text-xl font-extrabold">MASTERCARD</span>
+                            <span class="text-white text-lg font-mono">Virtual</span>
+                        </div>
+                        <div class="mt-8">
+                            <p class="text-white text-2xl font-mono tracking-wider mb-2">**** **** **** 8899</p>
+                            <div class="flex justify-between text-white text-sm font-light">
+                                <span>NELSON CONTRERAS</span>
+                                <span>07/28</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Tarjeta 3 (Nueva) -->
+                    <!-- Botón Solicitud de Tarjeta -->
+                    <div class="card-slide p-6 rounded-3xl flex flex-col items-center justify-center h-56 border-4 border-dashed border-gray-300 ml-4 bg-gray-50 text-soft-text cursor-pointer hover:bg-gray-100 transition-colors"
+                         onclick="openFunctionalModal('new-card-modal')">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <span class="font-semibold">Solicitar Nueva Tarjeta</span>
+                    </div>
+                </div>
+                
+                <div class="mt-8 p-4 bg-card-light rounded-xl shadow-md border border-gray-100">
+                    <h3 class="font-semibold text-dark-text mb-3">Gestión Rápida</h3>
+                    <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                        <span class="text-sm text-soft-text">Bloqueo temporal</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" value="" class="sr-only peer" checked>
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                        </label>
+                    </div>
+                     <div class="flex justify-between items-center py-2">
+                        <span class="text-sm text-soft-text">Límites de Gasto</span>
+                         <span class="text-sm font-semibold text-purple-600 cursor-pointer hover:underline" onclick="openFunctionalModal('limit-modal')">Editar</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VISTA 4: AJUSTES (SETTINGS) -->
+            <div id="view-settings" class="view-content">
+                 <h2 class="text-xl font-bold text-dark-text mb-6">Ajustes Generales</h2>
+
+                 <!-- Opciones (Duplicado del menú lateral para consistencia) -->
+                <div class="space-y-2 bg-card-light p-4 rounded-xl shadow-md border border-gray-100">
+                    
+                    <!-- Seguridad y Biometría -->
+                    <button class="drawer-item hover:bg-gray-100 w-full justify-start" onclick="openSettingsModal('Seguridad y Biometría')">
+                        <span class="text-2xl mr-4">🔒</span>
+                        <span class="font-medium text-dark-text">Seguridad y Biometría</span>
+                    </button>
+                    
+                    <!-- Notificaciones -->
+                    <button class="drawer-item hover:bg-gray-100 w-full justify-start" onclick="openSettingsModal('Notificaciones')">
+                        <span class="text-2xl mr-4">🔔</span>
+                        <span class="font-medium text-dark-text">Notificaciones</span>
+                    </button>
+                    
+                    <!-- Apariencia (Tema) -->
+                    <button class="drawer-item hover:bg-gray-100 w-full justify-start" onclick="openSettingsModal('Apariencia (Tema)')">
+                        <span class="text-2xl mr-4">🌙</span>
+                        <span class="font-medium text-dark-text">Apariencia (Tema)</span>
+                    </button>
+                    
+                    <!-- Centro de Ayuda -->
+                    <button class="drawer-item hover:bg-gray-100 w-full justify-start" onclick="openSettingsModal('Centro de Ayuda')">
+                        <span class="text-2xl mr-4">💬</span>
+                        <span class="font-medium text-dark-text">Centro de Ayuda</span>
+                    </button>
+
+                    <!-- Separador -->
+                    <div class="h-px bg-gray-200 my-4"></div>
+
+                    <!-- Cerrar Sesión (Modal de Confirmación) -->
+                    <button class="drawer-item w-full justify-start hover:bg-red-50 text-red-600 mt-4" onclick="openFunctionalModal('logout-modal')">
+                        <span class="text-2xl mr-4">❌</span>
+                        <span class="font-semibold">Cerrar Sesión</span>
+                    </button>
+                </div>
+            </div>
+
+        </div> <!-- Fin del contenedor de vistas -->
+        
+    </div>
+
+    <!-- Barra de Navegación Inferior (Floating) - 100% responsiva -->
+    <nav class="fixed bottom-0 left-0 right-0 w-full bg-white p-3 shadow-2xl backdrop-blur-sm bg-opacity-95 max-w-lg mx-auto rounded-t-3xl border-t border-gray-200 z-50">
+        <div class="flex justify-around items-center">
+            
+            <!-- Icono de Inicio (Activo) -->
+            <button id="nav-home" class="flex flex-col items-center text-dark-text/90" onclick="changeView('home')">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-purple-600" fill="currentColor" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0h6m-6 0v-4m6 4v-4" />
+                </svg>
+                <span class="text-xs mt-1 text-purple-600">Inicio</span>
+            </button>
+
+            <!-- Icono de Estadísticas -->
+            <button id="nav-analytics" class="flex flex-col items-center text-dark-text/60 hover:text-dark-text transition-colors" onclick="changeView('analytics')">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 21h18" />
+                </svg>
+                <span class="text-xs mt-1">Análisis</span>
+            </button>
+            
+            <!-- Icono de Tarjetas -->
+            <button id="nav-cards" class="flex flex-col items-center text-dark-text/60 hover:text-dark-text transition-colors" onclick="changeView('cards')">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                </svg>
+                <span class="text-xs mt-1">Tarjetas</span>
+            </button>
+            
+            <!-- Icono de Ajustes -->
+            <button id="nav-settings" class="flex flex-col items-center text-dark-text/60 hover:text-dark-text transition-colors" onclick="changeView('settings')">
+                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span class="text-xs mt-1">Ajustes</span>
+            </button>
+        </div>
+    </nav>
+    
+    <!-- ********** NUEVOS MODALES DE FUNCIONALIDAD ********** -->
+
+    <!-- 13. MODAL: Solicitud de Nueva Tarjeta (new-card-modal) -->
+    <div id="new-card-modal" class="functional-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-dark-text">Solicitar Nueva Tarjeta</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <p class="text-sm text-soft-text mb-6">Elige el tipo de tarjeta que mejor se adapte a tus necesidades financieras.</p>
+        
+        <!-- Opciones de Tarjeta -->
+        <div class="space-y-4 mb-8">
+            <div class="p-4 bg-gray-50 rounded-xl border border-gray-200 hover:border-purple-500 cursor-pointer transition-colors">
+                <h3 class="font-bold text-dark-text">Tarjeta Física (Premium)</h3>
+                <p class="text-xs text-soft-text">Para compras en tiendas y retiros en cajeros. Envío a domicilio.</p>
+                <p class="text-sm font-semibold text-purple-600 mt-2">Costo: $15 USD (único)</p>
+            </div>
+            <div class="p-4 bg-gray-50 rounded-xl border border-gray-200 hover:border-purple-500 cursor-pointer transition-colors">
+                <h3 class="font-bold text-dark-text">Tarjeta Virtual (Inmediata)</h3>
+                <p class="text-xs text-soft-text">Para compras en línea, disponible al instante. Sin costo.</p>
+                <p class="text-sm font-semibold text-green-600 mt-2">Costo: $0 USD</p>
+            </div>
+        </div>
+
+        <!-- Confirmación de Dirección (Simulada) -->
+        <div class="p-3 bg-blue-50 rounded-xl mb-6">
+            <p class="text-xs font-semibold text-blue-800">Dirección de Envío (Solo para Tarjeta Física):</p>
+            <p class="text-sm text-blue-800">Calle Falsa 123, Ciudad de México, México</p>
+        </div>
+
+        <button class="w-full confirm-btn bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors shadow-lg shadow-purple-300">
+            Continuar Solicitud
+        </button>
+    </div>
+
+    <!-- 14. MODAL: Límites de Gasto (limit-modal) -->
+    <div id="limit-modal" class="functional-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-dark-text">Editar Límites de Gasto</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <p class="text-sm text-soft-text mb-6">Establece límites diarios y mensuales para controlar mejor tus gastos.</p>
+
+        <!-- Límite Diario -->
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-soft-text mb-2">Límite Diario (USD)</label>
+            <input type="range" min="50" max="5000" value="500" id="daily-limit-range" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer range-lg focus:outline-none focus:ring-2 focus:ring-purple-600" oninput="document.getElementById('daily-limit-value').textContent = '$' + this.value">
+            <div class="flex justify-between mt-2">
+                <span class="text-sm font-bold text-dark-text">Actual: <span id="daily-limit-value">$500</span></span>
+                <span class="text-xs text-soft-text">Máx: $5,000</span>
+            </div>
+        </div>
+
+        <!-- Límite Mensual -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-soft-text mb-2">Límite Mensual (USD)</label>
+            <input type="range" min="1000" max="15000" value="3000" id="monthly-limit-range" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-purple-600" oninput="document.getElementById('monthly-limit-value').textContent = '$' + this.value">
+            <div class="flex justify-between mt-2">
+                <span class="text-sm font-bold text-dark-text">Actual: <span id="monthly-limit-value">$3000</span></span>
+                <span class="text-xs text-soft-text">Máx: $15,000</span>
+            </div>
+        </div>
+        
+        <button class="w-full confirm-btn bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors shadow-lg shadow-purple-300">
+            Guardar Límites
+        </button>
+    </div>
+
+    <!-- 15. MODAL: Ajustes Genéricos (settings-detail-modal) -->
+    <div id="settings-detail-modal" class="functional-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 id="settings-modal-title" class="text-2xl font-bold text-dark-text">Ajuste</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <div id="settings-modal-content">
+            <!-- Contenido dinámico cargado por openSettingsModal() -->
+            <p class="text-sm text-soft-text mb-4">Esta es la configuración principal para:</p>
+            <ul class="space-y-3 p-4 bg-gray-100 rounded-xl">
+                <li class="flex justify-between items-center text-dark-text font-medium border-b border-gray-200 pb-2">
+                    <span id="setting-option-1-name">Opción de Seguridad</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" value="" class="sr-only peer" checked>
+                        <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                    </label>
+                </li>
+                <li class="flex justify-between items-center text-dark-text font-medium">
+                    <span id="setting-option-2-name">Configuración Adicional</span>
+                    <button class="text-sm font-semibold text-purple-600 hover:underline">Gestionar</button>
+                </li>
+            </ul>
+        </div>
+        
+        <button class="mt-8 w-full py-3 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors">
+            Guardar Cambios
+        </button>
+    </div>
+    
+    <!-- 16. MODAL: Confirmación de Cerrar Sesión (logout-modal) -->
+    <div id="logout-modal" class="functional-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-dark-text">Confirmar Salida</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="text-center mb-8 p-4 bg-yellow-50 border border-yellow-300 rounded-xl">
+            <p class="text-lg font-semibold text-dark-text mb-2">¿Estás seguro que deseas cerrar sesión?</p>
+            <p class="text-sm text-soft-text">Deberás ingresar tus credenciales o biometría para volver a acceder a tu billetera Dinoti.</p>
+        </div>
+
+        <div class="flex space-x-4">
+            <button class="flex-1 py-3 border border-gray-300 text-dark-text rounded-xl font-semibold hover:bg-gray-100 transition-colors" onclick="closeAllDrawers()">
+                Cancelar
+            </button>
+            <button class="flex-1 py-3 bg-red-500 text-white rounded-xl font-semibold hover:bg-red-600 transition-colors shadow-lg shadow-red-300" onclick="alert('Sesión Cerrada (Simulación)')">
+                Cerrar Sesión
+            </button>
+        </div>
+    </div>
+    
+    <!-- ********** FIN NUEVOS MODALES ********** -->
+    
+    
+    <!-- 11. MODAL: Detalles de Transacción (Como un recibo bancario) -->
+    <div id="transaction-details-modal" class="crypto-modal">
+        <!-- Header con botón de cerrar -->
+        <div class="flex justify-between items-center mb-6">
+            <h2 id="details-title" class="text-2xl font-bold text-dark-text">Detalles de Movimiento</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        
+        <!-- Información Principal (Monto y Nombre) -->
+        <div class="text-center mb-6 py-4 border-b border-gray-200">
+            <div id="details-icon" class="w-16 h-16 mx-auto mb-3 rounded-full flex items-center justify-center text-4xl bg-gray-100"></div>
+            <p id="details-amount" class="text-4xl font-extrabold text-dark-text mb-1">$0.00</p>
+            <p id="details-name" class="text-lg font-semibold text-soft-text"></p>
+        </div>
+
+        <!-- Detalles Técnicos y Reales (Estilo Recibo Bancario) -->
+        <div class="space-y-4 mb-8">
+            <div class="flex justify-between">
+                <span class="text-soft-text text-sm">Tipo de Transacción</span>
+                <span id="details-type" class="font-medium text-dark-text"></span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-soft-text text-sm">Fecha y Hora</span>
+                <span id="details-date" class="font-medium text-dark-text"></span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-soft-text text-sm">Categoría</span>
+                <span id="details-category" class="font-medium text-dark-text"></span>
+            </div>
+            <div class="flex justify-between border-t pt-4">
+                <span class="text-soft-text text-sm">Pagado con Tarjeta</span>
+                <span id="details-card" class="font-medium text-dark-text">**** 3020</span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-soft-text text-sm">ID de Referencia (TRX)</span>
+                <span id="details-trx" class="font-medium text-dark-text text-xs"></span>
+            </div>
+            <div class="flex justify-between">
+                <span class="text-soft-text text-sm">Estatus</span>
+                <span id="details-status" class="font-medium text-accent-green">Completado</span>
+            </div>
+        </div>
+
+        <!-- Botón de Acción Adicional (e.g., Reportar) -->
+        <button class="w-full py-3 border border-gray-300 text-soft-text rounded-xl font-semibold hover:bg-gray-100 transition-colors"
+                onclick="openReportProblemModal(document.getElementById('details-trx').textContent)">
+            Reportar un Problema
+        </button>
+    </div>
+
+
+    <!-- 12. MODAL: Reportar un Problema (Inspirado en Bancos Reales) -->
+    <div id="report-problem-modal" class="functional-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-dark-text">Reportar un Problema</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        
+        <!-- Información de Contexto -->
+        <div class="p-4 bg-red-50 border border-red-200 rounded-xl mb-6">
+            <p class="text-xs text-red-700 font-medium mb-1">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 inline-block mr-1 align-text-bottom" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.332 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                Tu reporte será revisado por nuestro equipo de seguridad.
+            </p>
+            <p class="text-sm text-dark-text font-semibold">
+                ID de Referencia: <span id="report-trx-id" class="font-mono text-soft-text">TRX-000000</span>
+            </p>
+        </div>
+
+        <!-- Campo 1: Tipo de Problema (Parámetro Técnico) -->
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-soft-text mb-2">Selecciona el Problema Principal</label>
+            <select id="problem-type" class="w-full p-3 border border-gray-300 rounded-xl bg-white focus:ring-red-500 focus:border-red-500">
+                <option value="" disabled selected>Elige una opción</option>
+                <option value="unrecognized">Cargo no reconocido (Fraude)</option>
+                <option value="double_charge">Cargo duplicado</option>
+                <option value="incorrect_amount">Monto incorrecto</option>
+                <option value="delivery_fail">No se recibió el bien/servicio</option>
+                <option value="other">Otro problema</option>
+            </select>
+        </div>
+        
+        <!-- Campo 2: Descripción (Parámetro Técnico) -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-soft-text mb-2">Detalles del Incidente (Mín. 10 caracteres)</label>
+            <textarea id="problem-description" rows="4" maxlength="500" placeholder="Describe el problema con el mayor detalle posible." class="w-full p-3 border border-gray-300 rounded-xl focus:ring-red-500 focus:border-red-500 text-dark-text"></textarea>
+            <p class="text-xs text-soft-text text-right mt-1">Máximo 500 caracteres.</p>
+        </div>
+        
+        <!-- Campo 3: Confirmación de Contacto (Parámetro Técnico) -->
+        <div class="flex items-start mb-8">
+            <input type="checkbox" id="confirm-contact" class="mt-1 h-4 w-4 text-red-600 border-gray-300 rounded focus:ring-red-500">
+            <label for="confirm-contact" class="ml-2 text-sm text-dark-text">Confirmo que mis datos de contacto (email/teléfono) están actualizados para recibir seguimiento.</label>
+        </div>
+
+        <!-- Botón de Envío -->
+        <button class="w-full confirm-btn bg-red-500 text-white rounded-xl font-semibold hover:bg-red-600 transition-colors shadow-lg shadow-red-300"
+                onclick="submitReport()">
+            Enviar Reporte
+        </button>
+    </div>
+
+
+    <!-- 8. MODAL: Intercambiar Criptos (Swap) -->
+    <div id="swap-modal" class="functional-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-dark-text">Intercambiar Criptos</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- From (Vender) -->
+        <div class="bg-gray-100 p-4 rounded-xl mb-3 border border-gray-200">
+            <label class="block text-xs font-medium text-soft-text mb-2">VENDER (De)</label>
+            <div class="flex justify-between items-center">
+                <input type="number" placeholder="0.00" class="bg-transparent text-3xl font-bold text-dark-text w-1/2 focus:outline-none" value="0.5">
+                <select class="p-2 bg-white border border-gray-300 rounded-lg text-lg font-semibold focus:ring-purple-500">
+                    <option>BTC</option>
+                    <option>ETH</option>
+                    <option>USDC</option>
+                </select>
+            </div>
+            <p class="text-xs text-soft-text mt-2">Saldo disponible: 0.035 BTC</p>
+        </div>
+        
+        <!-- Icono de Intercambio -->
+        <div class="flex justify-center my-2">
+            <button class="icon-circle bg-purple-100 text-purple-600 transition-transform hover:rotate-180">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- To (Comprar) -->
+        <div class="bg-gray-100 p-4 rounded-xl mb-6 border border-gray-200">
+            <label class="block text-xs font-medium text-soft-text mb-2">COMPRAR (A)</label>
+            <div class="flex justify-between items-center">
+                <input type="number" placeholder="0.00" class="bg-transparent text-3xl font-bold text-dark-text w-1/2 focus:outline-none" value="1750.00">
+                <select class="p-2 bg-white border border-gray-300 rounded-lg text-lg font-semibold focus:ring-purple-500">
+                    <option>USDC</option>
+                    <option>BTC</option>
+                    <option>ETH</option>
+                </select>
+            </div>
+            <p class="text-xs text-soft-text mt-2">Recibirás un estimado de $1,750 USD.</p>
+        </div>
+        
+        <!-- Resumen de Transacción -->
+        <div class="space-y-2 mb-8">
+            <div class="flex justify-between text-sm">
+                <span class="text-soft-text">Tasa de cambio:</span>
+                <span class="font-medium text-dark-text">1 BTC ≈ $3,500 USDC</span>
+            </div>
+            <div class="flex justify-between text-sm">
+                <span class="text-soft-text">Comisión (0.1%):</span>
+                <span class="font-medium text-red-500">-$1.75 USD</span>
+            </div>
+        </div>
+
+        <button class="w-full confirm-btn bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors shadow-lg shadow-purple-300">
+            Confirmar Intercambio
+        </button>
+    </div>
+
+    <!-- 9. MODAL: Retirar a Banco (Withdrawal) -->
+    <div id="withdrawal-modal" class="functional-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-dark-text">Retirar a Banco</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <p class="text-sm text-soft-text mb-6">Transfiere fondos de tu billetera Dinoti a tu cuenta bancaria.</p>
+
+        <!-- Campo de Monto -->
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-soft-text mb-2">Monto a Retirar (USD)</label>
+            <input type="number" placeholder="0.00" class="w-full p-4 border border-gray-300 rounded-xl focus:ring-green-500 focus:border-green-500 text-2xl font-bold text-dark-text" value="500.00">
+            <p class="text-xs text-soft-text mt-2">Saldo total disponible para retiro: $3,875 USD</p>
+        </div>
+        
+        <!-- Selector de Cuenta Bancaria -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-soft-text mb-2">Cuenta de Destino</label>
+            <select class="w-full p-3 border border-gray-300 rounded-xl bg-white focus:ring-green-500 focus:border-green-500">
+                <option>Banco Central **** 1234</option>
+                <option>Cuenta de Ahorros **** 5678</option>
+            </select>
+        </div>
+        
+        <!-- Resumen de Retiro (Estilo de métrica bancaria) -->
+        <div class="p-4 bg-green-50 border border-green-200 rounded-xl mb-8">
+            <div class="flex justify-between text-sm mb-2">
+                <span class="text-soft-text">Comisión de Retiro:</span>
+                <span class="font-medium text-dark-text">0.5% ($2.50)</span>
+            </div>
+            <div class="flex justify-between text-base font-bold">
+                <span class="text-green-700">Total a Recibir:</span>
+                <span class="text-green-700">$497.50</span>
+            </div>
+             <p class="text-xs text-green-700 mt-2">El depósito se efectuará en 1-3 días hábiles.</p>
+        </div>
+
+        <button class="w-full confirm-btn bg-green-500 text-white rounded-xl font-semibold hover:bg-green-600 transition-colors shadow-lg shadow-green-300">
+            Confirmar Retiro
+        </button>
+    </div>
+
+    <!-- 10. MODAL: Pagar Servicios (Bill Pay) -->
+    <div id="bill-pay-modal" class="functional-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-dark-text">Pagar Servicios</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Campo de Empresa/Servicio -->
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-soft-text mb-2">Empresa/Servicio</label>
+            <select class="w-full p-3 border border-gray-300 rounded-xl bg-white focus:ring-purple-500 focus:border-purple-500">
+                <option>Electricidad</option>
+                <option>Agua</option>
+                <option>Internet/Telefonía</option>
+                <option>Impuestos</option>
+            </select>
+        </div>
+        
+        <!-- Campo de Identificación de Factura -->
+        <div class="mb-4">
+            <label class="block text-sm font-medium text-soft-text mb-2">Número de Cuenta/Factura</label>
+            <input type="text" placeholder="ID de cliente o referencia" class="w-full p-3 border border-gray-300 rounded-xl focus:ring-purple-500 focus:border-purple-500 text-dark-text">
+        </div>
+
+        <!-- Campo de Monto -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-soft-text mb-2">Monto a Pagar (USD)</label>
+            <input type="number" placeholder="150.00" class="w-full p-4 border border-gray-300 rounded-xl focus:ring-purple-500 focus:border-purple-500 text-2xl font-bold text-dark-text">
+            <p class="text-xs text-soft-text mt-2">Se utilizará tu saldo en USDC para el pago.</p>
+        </div>
+        
+        <!-- Resumen de Pago (Estilo de métrica bancaria) -->
+        <div class="p-4 bg-purple-50 border border-purple-200 rounded-xl mb-8">
+            <div class="flex justify-between text-sm mb-2">
+                <span class="text-soft-text">Fecha de Vencimiento:</span>
+                <span class="font-medium text-dark-text">18 Oct 2025</span>
+            </div>
+            <div class="flex justify-between text-sm">
+                <span class="text-soft-text">Comisión de Servicio:</span>
+                <span class="font-medium text-red-500">$0.50</span>
+            </div>
+        </div>
+
+        <button class="w-full confirm-btn bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors shadow-lg shadow-purple-300">
+            Confirmar Pago
+        </button>
+    </div>
+
+    <!-- 3. Modal Centrado para Detalles de Cripto -->
+    <div id="crypto-details-sheet" class="crypto-modal">
+        <!-- Header con botón de cerrar -->
+        <div class="flex justify-between items-center mb-6">
+            <h2 id="sheet-crypto-name" class="text-2xl font-bold text-dark-text"></h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Información principal de saldo y variación -->
+        <div class="flex items-center space-x-4 mb-4 p-4 bg-gray-50 rounded-xl">
+            <div id="sheet-crypto-icon" class="w-12 h-12 flex items-center justify-center rounded-full text-white text-2xl font-bold shadow-lg">
+                <!-- Icono de la cripto -->
+            </div>
+            <div>
+                <p id="sheet-crypto-price" class="text-3xl font-bold text-dark-text">$55,000</p>
+                <p id="sheet-crypto-percentage" class="text-sm font-semibold text-green-600">+1.5% (24h)</p>
+            </div>
+        </div>
+
+        <!-- Gráfico de Precios (D3.js) -->
+        <div class="mb-6 p-2 bg-white rounded-lg shadow-inner border border-gray-100">
+             <h3 class="text-sm font-semibold text-soft-text mb-2">Precio en 7 Días</h3>
+            <svg id="crypto-chart" width="100%" height="150"></svg>
+        </div>
+
+        <!-- Estadísticas Importantes (Mock Data) -->
+        <div class="grid grid-cols-2 gap-4 mb-8">
+            <div class="p-3 bg-gray-100 rounded-lg">
+                <p class="text-xs text-soft-text uppercase font-medium">Volumen (24h)</p>
+                <p class="text-dark-text font-semibold">$5.2B</p>
+            </div>
+            <div class="p-3 bg-gray-100 rounded-lg">
+                <p class="text-xs text-soft-text uppercase font-medium">Cap. de Mercado</p>
+                <p class="text-dark-text font-semibold">$1.02T</p>
+            </div>
+            <div class="p-3 bg-gray-100 rounded-lg">
+                <p class="text-xs text-soft-text uppercase font-medium">Precio Alto (Hoy)</p>
+                <p class="text-dark-text font-semibold">$55,500</p>
+            </div>
+            <div class="p-3 bg-gray-100 rounded-lg">
+                <p id="sheet-crypto-user-balance-label" class="text-xs text-soft-text uppercase font-medium">Tu Saldo</p>
+                <p id="sheet-crypto-user-balance" class="text-dark-text font-semibold">0.035 BTC</p>
+            </div>
+        </div>
+        
+        <!-- Botones de Acción de Trading -->
+        <div class="flex space-x-4">
+            <button class="flex-1 py-3 bg-green-500 text-white rounded-xl font-semibold hover:bg-green-600 transition-colors" onclick="openBuySellModal('Comprar', document.getElementById('sheet-crypto-name').textContent)">
+                Comprar
+            </button>
+            <button class="flex-1 py-3 bg-red-500 text-white rounded-xl font-semibold hover:bg-red-600 transition-colors" onclick="openBuySellModal('Vender', document.getElementById('sheet-crypto-name').textContent)">
+                Vender
+            </button>
+        </div>
+    </div>
+    
+    <!-- 4. Modal de Transacciones (Enviar/Recibir/Recargar/Más) -->
+    <div id="transaction-modal" class="action-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 id="transaction-modal-title" class="text-2xl font-bold text-dark-text">Acción</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <div id="transaction-modal-content">
+            <!-- Contenido dinámico para Enviar, Recibir, Recargar, Más -->
+        </div>
+
+        <button id="transaction-modal-button" class="mt-8 w-full py-3 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors">
+            Confirmar
+        </button>
+    </div>
+
+    <!-- 5. Modal de Compra/Venta (Buy/Sell) -->
+    <div id="buy-sell-modal" class="action-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 id="buy-sell-modal-title" class="text-2xl font-bold text-dark-text">Comprar/Vender</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        
+        <!-- Metrics Bar -->
+        <div class="flex justify-between text-center mb-6 p-3 rounded-lg bg-gray-50 border border-gray-100">
+            <div class="w-1/2">
+                <p class="text-xs text-soft-text uppercase">Precio Actual</p>
+                <p id="buy-sell-metric-price" class="font-bold text-dark-text text-lg">$55,000</p>
+            </div>
+            <div class="w-1/2">
+                <p class="text-xs text-soft-text uppercase">Saldo Disponible</p>
+                <p id="buy-sell-metric-balance" class="font-bold text-dark-text text-lg">$3,875</p>
+            </div>
+        </div>
+
+        <div id="buy-sell-modal-content">
+            <!-- Campo de cantidad (Amount) -->
+            <label for="amount-input" class="block text-sm font-medium text-soft-text mb-2">Cantidad a Operar</label>
+            <div class="relative mb-6">
+                <input type="number" id="amount-input" placeholder="0.00" class="w-full p-4 border border-gray-300 rounded-xl focus:ring-purple-500 focus:border-purple-500 text-2xl font-bold text-dark-text">
+                <span id="buy-sell-unit" class="absolute right-4 top-1/2 transform -translate-y-1/2 text-soft-text font-semibold">USD</span>
+            </div>
+
+            <!-- Total Estimado -->
+             <div class="flex justify-between items-center mb-4 border-t border-gray-100 pt-4">
+                <span class="text-sm font-medium text-dark-text">Total Estimado:</span>
+                <span id="buy-sell-total" class="font-bold text-dark-text">$0.00</span>
+            </div>
+            
+            <!-- Comisión -->
+            <div class="flex justify-between items-center text-sm text-soft-text">
+                <span>Comisión de Transacción (0.5%):</span>
+                <span id="buy-sell-fee">$0.00</span>
+            </div>
+        </div>
+
+        <!-- Botón de Confirmación GRANDE y DINÁMICO -->
+        <button id="buy-sell-modal-button" class="mt-8 w-full confirm-btn text-white rounded-xl font-semibold transition-colors">
+            Confirmar Operación
+        </button>
+    </div>
+
+    <!-- 6. Modal de Añadir Activo (Nuevo) -->
+    <div id="add-asset-modal" class="add-asset-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-dark-text">Añadir Nuevo Activo</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Campo de Búsqueda -->
+        <div class="relative mb-6">
+            <input type="text" id="asset-search" placeholder="Buscar Bitcoin, ETH, SOL..." class="w-full p-3 pl-10 border border-gray-300 rounded-xl focus:ring-purple-500 focus:border-purple-500 text-dark-text">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-soft-text" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+        </div>
+        
+        <h3 class="text-lg font-semibold text-dark-text mb-4">Populares</h3>
+
+        <!-- Lista de Activos para Añadir (Mock) -->
+        <div class="space-y-3 max-h-60 overflow-y-auto">
+            
+            <!-- Asset 1: Solana -->
+            <div class="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
+                <div class="flex items-center">
+                    <div class="w-8 h-8 flex items-center justify-center rounded-full bg-purple-500 text-white mr-3 text-lg font-bold">
+                        S
+                    </div>
+                    <div>
+                        <p class="font-semibold text-dark-text">Solana (SOL)</p>
+                        <p class="text-xs text-soft-text">$180.00 | +5.2%</p>
+                    </div>
+                </div>
+                <button class="px-4 py-1 bg-green-500 text-white rounded-lg text-sm font-semibold hover:bg-green-600 transition-colors" onclick="showToast({title: 'Solana añadido con éxito.', subtitle: 'Ya puedes gestionar este activo.'})">
+                    Añadir
+                </button>
+            </div>
+            
+            <!-- Asset 2: Cardano -->
+            <div class="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
+                <div class="flex items-center">
+                    <div class="w-8 h-8 flex items-center justify-center rounded-full bg-blue-700 text-white mr-3 text-lg font-bold">
+                        A
+                    </div>
+                    <div>
+                        <p class="font-semibold text-dark-text">Cardano (ADA)</p>
+                        <p class="text-xs text-soft-text">$0.45 | -0.1%</p>
+                    </div>
+                </div>
+                 <button class="px-4 py-1 bg-green-500 text-white rounded-lg text-sm font-semibold hover:bg-green-600 transition-colors" onclick="showToast({title: 'Cardano añadido con éxito.', subtitle: 'Ya puedes gestionar este activo.'})">
+                    Añadir
+                </button>
+            </div>
+            
+            <!-- Asset 3: Polkadot (Ya añadido - Mock de botón desactivado) -->
+            <div class="flex justify-between items-center p-3 bg-gray-50 rounded-xl">
+                <div class="flex items-center">
+                    <div class="w-8 h-8 flex items-center justify-center rounded-full bg-pink-500 text-white mr-3 text-lg font-bold">
+                        P
+                    </div>
+                    <div>
+                        <p class="font-semibold text-dark-text">Polkadot (DOT)</p>
+                        <p class="text-xs text-soft-text">$8.90 | +1.1%</p>
+                    </div>
+                </div>
+                 <button class="px-4 py-1 bg-gray-300 text-dark-text rounded-lg text-sm font-semibold cursor-not-allowed">
+                    Añadido
+                </button>
+            </div>
+        </div>
+
+        <button class="mt-6 w-full py-3 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors" onclick="openManageAssetsModal()">
+            Gestionar Activos
+        </button>
+    </div>
+
+    <!-- 7. Modal de Gestión de Activos (Nuevo) -->
+    <div id="manage-assets-modal" class="manage-assets-modal">
+        <div class="flex justify-between items-center mb-6">
+            <h2 class="text-2xl font-bold text-dark-text">Gestionar & Reordenar</h2>
+            <button onclick="closeAllDrawers()" class="text-dark-text/70 hover:text-dark-text transition-colors p-2 rounded-full hover:bg-gray-100">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+
+        <p class="text-sm text-soft-text mb-4">Mantén presionado y arrastra para reordenar los activos de tu billetera principal. Desactiva para ocultar.</p>
+
+        <!-- Lista de Activos Gestionables (Mock) -->
+        <div class="space-y-2 max-h-72 overflow-y-auto">
+            
+            <!-- Asset 1: Bitcoin (Activo) -->
+            <div class="reorder-item">
+                <div class="flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-soft-text mr-3 cursor-move" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <div class="w-8 h-8 flex items-center justify-center rounded-full bg-yellow-400 text-white mr-3 text-lg font-bold">₿</div>
+                    <span class="font-semibold text-dark-text">Bitcoin (BTC)</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" value="" class="sr-only peer" checked>
+                    <div class="w-11 h-6 bg-green-500 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-green-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                </label>
+            </div>
+            
+            <!-- Asset 2: Ethereum (Activo) -->
+            <div class="reorder-item">
+                <div class="flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-soft-text mr-3 cursor-move" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <div class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-500 text-white mr-3 text-lg font-bold">Ξ</div>
+                    <span class="font-semibold text-dark-text">Ethereum (ETH)</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" value="" class="sr-only peer" checked>
+                    <div class="w-11 h-6 bg-green-500 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-green-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                </label>
+            </div>
+
+             <!-- Asset 3: Solana (Inactivo) -->
+            <div class="reorder-item opacity-60">
+                <div class="flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-soft-text mr-3 cursor-move" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <div class="w-8 h-8 flex items-center justify-center rounded-full bg-purple-500 text-white mr-3 text-lg font-bold">S</div>
+                    <span class="font-semibold text-dark-text">Solana (SOL)</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" value="" class="sr-only peer">
+                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-gray-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                </label>
+            </div>
+
+            <!-- Asset 4: Stablecoin (Activo) -->
+            <div class="reorder-item">
+                <div class="flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-soft-text mr-3 cursor-move" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <div class="w-8 h-8 flex items-center justify-center rounded-full bg-blue-500 text-white mr-3 text-lg font-bold">$</div>
+                    <span class="font-semibold text-dark-text">Stablecoin (USDC)</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" value="" class="sr-only peer" checked>
+                    <div class="w-11 h-6 bg-green-500 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-green-300 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                </label>
+            </div>
+        </div>
+
+        <button class="mt-6 w-full py-3 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors">
+            Guardar Orden
+        </button>
+    </div>
+
+    <!-- NOTIFICACIÓN TOAST (OCULTA POR DEFECTO) -->
+    <!-- Se actualiza el contenido para permitir un título y subtítulo -->
+    <div id="toast-notification" class="text-sm font-semibold p-3">
+        <!-- Contenido dinámico -->
+    </div>
+
+
+    <script>
+        // --- Constantes de Usuario ---
+        const USER_NAME = "NELSON CONTRERAS";
+        const CARD_NUMBER = "8060 5040 2030 3020";
+        const CARD_EXPIRY = "05/27";
+        // --- Fin Constantes de Usuario ---
+
+        // --- Funciones de Control de UI ---
+        
+        function hideSplashScreen() {
+             const splashScreen = document.getElementById('splash-screen');
+             splashScreen.style.animation = 'fade-out-splash 0.5s forwards'; // Aplica la animación de fade out
+             setTimeout(() => {
+                 splashScreen.classList.add('splash-hidden');
+                 document.body.style.overflow = 'auto'; // Restaura el scroll del cuerpo
+                 changeView('home'); // Inicia la aplicación en la vista de inicio
+             }, 500); // Duración de la animación de fade out
+        }
+
+        function changeView(viewName) {
+            // 1. Ocultar todas las vistas y remover la clase 'active' de los botones de navegación
+            document.querySelectorAll('.view-content').forEach(view => {
+                view.classList.remove('active');
+            });
+             document.querySelectorAll('nav button').forEach(button => {
+                const icon = button.querySelector('svg');
+                const text = button.querySelector('span');
+                icon.classList.remove('text-purple-600');
+                text.classList.remove('text-purple-600');
+                icon.classList.add('text-dark-text/60');
+                text.classList.add('text-dark-text/60');
+            });
+
+            // 2. Mostrar la vista solicitada y actualizar el header
+            const newView = document.getElementById(`view-${viewName}`);
+            const navButton = document.getElementById(`nav-${viewName}`);
+            const headerTitle = document.getElementById('main-header-title');
+
+            if (newView) {
+                newView.classList.add('active');
+                
+                // Actualizar el título del header según la vista
+                if (viewName === 'home') { 
+                    headerTitle.textContent = 'Dinoti'; // Usar Dinoti en la vista de inicio
+                    document.querySelector('.fixed-header-area header .flex-col .text-sm').textContent = 'Buenos días';
+                    document.querySelector('.fixed-header-area header .flex-col .text-sm').style.display = 'block';
+
+                }
+                else if (viewName === 'analytics') { 
+                    headerTitle.textContent = 'Análisis Financiero'; 
+                    document.querySelector('.fixed-header-area header .flex-col .text-sm').style.display = 'none';
+
+                }
+                else if (viewName === 'cards') { 
+                    headerTitle.textContent = 'Tarjetas'; 
+                    document.querySelector('.fixed-header-area header .flex-col .text-sm').style.display = 'none';
+
+                }
+                else if (viewName === 'settings') { 
+                    headerTitle.textContent = 'Ajustes'; 
+                    document.querySelector('.fixed-header-area header .flex-col .text-sm').style.display = 'none';
+                }
+            }
+            
+            // 3. Activar el estilo del botón de navegación
+            if (navButton) {
+                const icon = navButton.querySelector('svg');
+                const text = navButton.querySelector('span');
+                icon.classList.remove('text-dark-text/60');
+                text.classList.remove('text-dark-text/60');
+                icon.classList.add('text-purple-600');
+                text.classList.add('text-purple-600');
+            }
+            
+            // 4. Cerrar cualquier modal/drawer que pudiera estar abierto
+            closeAllDrawers();
+        }
+
+        // Función para abrir modal de ajustes genérico (usado por el drawer y la vista de ajustes)
+        function openSettingsModal(settingName) {
+            closeAllDrawers();
+            const titleEl = document.getElementById('settings-modal-title');
+            const contentEl = document.getElementById('settings-modal-content');
+            let contentHTML = '';
+
+            titleEl.textContent = settingName;
+
+            // Contenido dinámico según la opción de ajuste
+            switch(settingName) {
+                case 'Seguridad y Biometría':
+                    contentHTML = `
+                        <p class="text-sm text-soft-text mb-4">Gestiona tus métodos de acceso y protección de cuenta.</p>
+                        <ul class="space-y-3 p-4 bg-gray-100 rounded-xl">
+                            <li class="flex justify-between items-center text-dark-text font-medium border-b border-gray-200 pb-2">
+                                <span>Acceso con Huella Digital</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" checked class="sr-only peer">
+                                    <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:bg-purple-600 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                                </label>
+                            </li>
+                            <li class="flex justify-between items-center text-dark-text font-medium border-b border-gray-200 pb-2">
+                                <span>Autenticación de 2 Factores (2FA)</span>
+                                <span class="text-xs font-semibold text-red-500">Activar</span>
+                            </li>
+                            <li class="flex justify-between items-center text-dark-text font-medium">
+                                <span>Cambiar Contraseña</span>
+                                <button class="text-sm font-semibold text-purple-600 hover:underline">Ir</button>
+                            </li>
+                        </ul>
+                    `;
+                    break;
+                case 'Notificaciones':
+                    contentHTML = `
+                        <p class="text-sm text-soft-text mb-4">Controla qué alertas recibes en tu dispositivo.</p>
+                        <ul class="space-y-3 p-4 bg-gray-100 rounded-xl">
+                            <li class="flex justify-between items-center text-dark-text font-medium border-b border-gray-200 pb-2">
+                                <span>Alertas de Transacción (Email)</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" checked class="sr-only peer">
+                                    <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:bg-purple-600 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                                </label>
+                            </li>
+                            <li class="flex justify-between items-center text-dark-text font-medium border-b border-gray-200 pb-2">
+                                <span>Notificaciones Push (Móvil)</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" checked class="sr-only peer">
+                                    <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:bg-purple-600 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                                </label>
+                            </li>
+                            <li class="flex justify-between items-center text-dark-text font-medium">
+                                <span>Alertas de Precio de Criptos</span>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:bg-purple-600 after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                                </label>
+                            </li>
+                        </ul>
+                    `;
+                    break;
+                case 'Apariencia (Tema)':
+                    contentHTML = `
+                        <p class="text-sm text-soft-text mb-4">Personaliza la interfaz de Dinoti.</p>
+                        <ul class="space-y-3 p-4 bg-gray-100 rounded-xl">
+                            <li class="flex justify-between items-center text-dark-text font-medium border-b border-gray-200 pb-2">
+                                <span>Modo Claro/Oscuro</span>
+                                <select class="p-1 border border-gray-300 rounded-lg text-sm bg-white">
+                                    <option selected>Claro</option>
+                                    <option>Oscuro</option>
+                                    <option>Automático</option>
+                                </select>
+                            </li>
+                            <li class="flex justify-between items-center text-dark-text font-medium">
+                                <span>Color de Tarjeta Principal</span>
+                                <div class="w-6 h-6 rounded-full bg-blue-500 border-2 border-purple-600"></div>
+                            </li>
+                        </ul>
+                    `;
+                    break;
+                case 'Centro de Ayuda':
+                    contentHTML = `
+                        <p class="text-sm text-soft-text mb-4">¿Necesitas ayuda? Aquí te asistimos.</p>
+                        <div class="space-y-4">
+                            <button class="w-full py-3 bg-blue-500 text-white rounded-xl font-semibold hover:bg-blue-600 transition-colors">
+                                Chatear con Soporte (24/7)
+                            </button>
+                            <button class="w-full py-3 border border-gray-300 text-dark-text rounded-xl font-semibold hover:bg-gray-100 transition-colors">
+                                Preguntas Frecuentes (FAQ)
+                            </button>
+                            <div class="text-center mt-4">
+                                <p class="text-xs text-soft-text">Versión: 2.5.0 | Todos los derechos reservados &copy;</p>
+                            </div>
+                        </div>
+                    `;
+                    // Ocultamos el botón genérico de "Guardar Cambios" para el centro de ayuda
+                    document.querySelector('#settings-detail-modal button:last-child').classList.add('hidden');
+                    break;
+                default:
+                     contentHTML = `<p class="text-sm text-soft-text">Configuración no disponible.</p>`;
+            }
+
+            contentEl.innerHTML = contentHTML;
+            
+            // Si no es el Centro de Ayuda, aseguramos que el botón de Guardar Cambios esté visible.
+            if (settingName !== 'Centro de Ayuda') {
+                document.querySelector('#settings-detail-modal button:last-child').classList.remove('hidden');
+            }
+
+            document.getElementById('settings-detail-modal').classList.add('modal-open');
+            document.getElementById('overlay').classList.add('overlay-active');
+            document.getElementById('main-content').style.filter = 'blur(3px)';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeAllDrawers() {
+            // Cierra todos los drawers y modales
+            document.getElementById('crypto-menu').classList.remove('drawer-open');
+            document.getElementById('settings-menu').classList.remove('drawer-open');
+            document.getElementById('crypto-details-sheet').classList.remove('modal-open');
+            document.getElementById('transaction-modal').classList.remove('modal-open');
+            document.getElementById('buy-sell-modal').classList.remove('modal-open');
+            document.getElementById('add-asset-modal').classList.remove('modal-open'); 
+            document.getElementById('manage-assets-modal').classList.remove('modal-open'); 
+            document.getElementById('swap-modal').classList.remove('modal-open'); 
+            document.getElementById('withdrawal-modal').classList.remove('modal-open'); 
+            document.getElementById('bill-pay-modal').classList.remove('modal-open'); 
+            document.getElementById('transaction-details-modal').classList.remove('modal-open'); 
+            document.getElementById('report-problem-modal').classList.remove('modal-open'); 
+            document.getElementById('new-card-modal').classList.remove('modal-open'); // Nuevo
+            document.getElementById('limit-modal').classList.remove('modal-open'); // Nuevo
+            document.getElementById('settings-detail-modal').classList.remove('modal-open'); // Nuevo
+            document.getElementById('logout-modal').classList.remove('modal-open'); // Nuevo
+            
+            document.getElementById('overlay').classList.remove('overlay-active');
+            document.getElementById('main-content').style.filter = 'none';
+            // document.body.style.overflow = 'auto'; // Solo restaurar si no estamos en la splash screen
+        }
+
+        function openDrawer(drawerId) {
+            closeAllDrawers(); // Asegura que todo esté cerrado antes de abrir algo
+            document.getElementById(drawerId).classList.add('drawer-open');
+            document.getElementById('overlay').classList.add('overlay-active');
+            document.getElementById('main-content').style.filter = 'blur(3px)';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function openAddAssetModal() {
+            closeAllDrawers();
+            document.getElementById('add-asset-modal').classList.add('modal-open');
+            document.getElementById('overlay').classList.add('overlay-active');
+            document.getElementById('main-content').style.filter = 'blur(3px)';
+            document.body.style.overflow = 'hidden';
+        }
+        
+        function openManageAssetsModal() {
+            closeAllDrawers();
+            document.getElementById('manage-assets-modal').classList.add('modal-open');
+            document.getElementById('overlay').classList.add('overlay-active');
+            document.getElementById('main-content').style.filter = 'blur(3px)';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function openFunctionalModal(modalId) {
+            closeAllDrawers();
+            document.getElementById(modalId).classList.add('modal-open');
+            document.getElementById('overlay').classList.add('overlay-active');
+            document.getElementById('main-content').style.filter = 'blur(3px)';
+            document.body.style.overflow = 'hidden';
+        }
+        
+        function openDetailsModal(name, amount, type, category, date, cardSuffix, trxId, color, emoji) {
+            closeAllDrawers();
+            
+            // 1. Actualizar el contenido del modal
+            document.getElementById('details-name').textContent = name;
+            document.getElementById('details-amount').textContent = amount;
+            document.getElementById('details-type').textContent = type;
+            document.getElementById('details-category').textContent = category;
+            document.getElementById('details-date').textContent = date;
+            document.getElementById('details-card').textContent = cardSuffix === 'N/A' ? 'Transferencia Externa' : `**** ${cardSuffix}`;
+            document.getElementById('details-trx').textContent = trxId;
+
+            const iconDiv = document.getElementById('details-icon');
+            iconDiv.textContent = emoji;
+            iconDiv.style.backgroundColor = color === 'red' ? 'rgba(252, 165, 165, 0.1)' : (color === 'green' ? 'rgba(5, 150, 105, 0.1)' : 'rgba(109, 40, 217, 0.1)');
+            iconDiv.style.color = color === 'red' ? '#DC2626' : (color === 'green' ? '#059669' : '#6B7280');
+            
+            // 2. Abrir el modal
+            document.getElementById('transaction-details-modal').classList.add('modal-open');
+            document.getElementById('overlay').classList.add('overlay-active');
+            document.getElementById('main-content').style.filter = 'blur(3px)';
+            document.body.style.overflow = 'hidden';
+            
+            // 3. Al abrir, precarga el ID de la transacción para el reporte
+            document.getElementById('report-trx-id').textContent = trxId;
+        }
+
+        function openReportProblemModal(trxId) {
+            closeAllDrawers(); // Cierra el modal de detalles primero
+            
+            // Pre-carga la ID de la transacción en el modal de reporte
+            document.getElementById('report-trx-id').textContent = trxId;
+            
+            // Restablece los campos (opcional, buena práctica)
+            document.getElementById('problem-type').value = "";
+            document.getElementById('problem-description').value = "";
+            document.getElementById('confirm-contact').checked = false;
+
+            // Abre el modal
+            document.getElementById('report-problem-modal').classList.add('modal-open');
+            document.getElementById('overlay').classList.add('overlay-active');
+            document.getElementById('main-content').style.filter = 'blur(3px)';
+            document.body.style.overflow = 'hidden';
+        }
+        
+        function submitReport() {
+            const trxId = document.getElementById('report-trx-id').textContent;
+            const problemType = document.getElementById('problem-type').value;
+            const description = document.getElementById('problem-description').value;
+            const confirmed = document.getElementById('confirm-contact').checked;
+            
+            // Validaciones básicas de UX/Banca
+            if (!problemType) {
+                // Utiliza la simulación de notificación en lugar de alert()
+                showToast({title: "Error de Reporte", subtitle: "Por favor, selecciona el tipo de problema."}, true);
+                return;
+            }
+            if (description.length < 10) {
+                showToast({title: "Error de Reporte", subtitle: "Descripción muy corta (mínimo 10 caracteres)."}, true);
+                return;
+            }
+            if (!confirmed) {
+                showToast({title: "Error de Reporte", subtitle: "Debes confirmar tus datos de contacto."}, true);
+                return;
+            }
+
+            // MOCK: Simulación de envío del reporte
+            console.log(`Reporte enviado para TRX: ${trxId}`);
+            console.log(`Tipo: ${problemType}, Descripción: ${description}`);
+            
+            // Muestra una notificación de éxito con la leyenda de contacto
+            const messageTitle = `Reporte #${trxId} enviado con éxito.`;
+            const messageSubtitle = `Te contactaremos vía email en 24-48 horas.`;
+            showToast({title: messageTitle, subtitle: messageSubtitle});
+            closeAllDrawers(); 
+        }
+
+        function showToast(messages, isError = false) {
+            const toast = document.getElementById('toast-notification');
+            const iconColor = isError ? 'text-red-400' : 'text-green-400';
+            const iconPath = isError ? 
+                '<path stroke-linecap="round" stroke-linejoin="round" d="M10 14L21 3m0 0l-7 18-4-7m-11 7L3 3 14 3m0 0l-4 7m-11 7L3 3 14 3m0 0l-4 7m-11 7L3 3 14 3m0 0l-4 7" />' : // Custom X icon for error
+                '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />'; // Checkmark for success
+
+            // Actualiza el contenido del toast para incluir el título y subtítulo
+            toast.innerHTML = `
+                <div class="flex items-center space-x-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 ${iconColor}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        ${iconPath}
+                    </svg>
+                    <div class="flex flex-col text-sm">
+                        <span class="font-bold">${messages.title}</span>
+                        <span class="font-normal text-xs text-gray-300">${messages.subtitle}</span>
+                    </div>
+                </div>
+            `;
+            
+            toast.classList.add('toast-show');
+
+            // Ocultar el toast después de 5 segundos (más tiempo por el texto adicional)
+            setTimeout(() => {
+                toast.classList.remove('toast-show');
+            }, 5000);
+        }
+        
+        // --- Lógica para el Gráfico D3.js ---
+        
+        function generateMockData(basePrice) {
+            const data = [];
+            const days = 7;
+            let currentPrice = basePrice;
+            const volatility = basePrice * 0.05;
+
+            for (let i = 0; i < days; i++) {
+                currentPrice += (Math.random() - 0.5) * volatility * 0.5; 
+                currentPrice = Math.max(currentPrice, basePrice * 0.85); 
+                data.push({
+                    date: new Date(Date.now() - (days - 1 - i) * 24 * 60 * 60 * 1000),
+                    price: currentPrice
+                });
+            }
+            return data;
+        }
+
+        function drawChart(data, chartId, lineColor) {
+            d3.select(`#${chartId}`).selectAll("*").remove();
+
+            const svg = d3.select(`#${chartId}`);
+            const width = svg.node().getBoundingClientRect().width;
+            const height = svg.node().getBoundingClientRect().height;
+            const margin = { top: 10, right: 10, bottom: 20, left: 10 };
+            const innerWidth = width - margin.left - margin.right;
+            const innerHeight = height - margin.top - margin.bottom;
+
+            const g = svg.append("g")
+                .attr("transform", `translate(${margin.left},${margin.top})`);
+
+            const x = d3.scaleTime()
+                .domain(d3.extent(data, d => d.date))
+                .range([0, innerWidth]);
+
+            const y = d3.scaleLinear()
+                .domain([d3.min(data, d => d.price) * 0.99, d3.max(data, d => d.price) * 1.01])
+                .range([innerHeight, 0]);
+
+            const line = d3.line()
+                .x(d => x(d.date))
+                .y(d => y(d.price))
+                .curve(d3.curveMonotoneX);
+
+            g.append("path")
+                .datum(data)
+                .attr("fill", "none")
+                .attr("stroke", lineColor)
+                .attr("stroke-width", 2)
+                .attr("d", line);
+
+            const area = d3.area()
+                .x(d => x(d.date))
+                .y0(innerHeight)
+                .y1(d => y(d.price))
+                .curve(d3.curveMonotoneX);
+
+            g.append("path")
+                .datum(data)
+                .attr("fill", lineColor)
+                .attr("opacity", 0.15)
+                .attr("d", area);
+        }
+        
+        // --- Funciones para abrir Modales (el resto se mantiene igual) ---
+
+        function openCryptoDetails(name, userBalance, percentage, icon, color, basePrice) {
+            closeAllDrawers();
+            
+            // 1. Actualiza los datos del modal (Detalles de Cripto)
+            document.getElementById('sheet-crypto-name').textContent = name;
+            document.getElementById('sheet-crypto-user-balance').textContent = userBalance;
+            
+            const mockPrice = basePrice < 100 ? 
+                `$${basePrice.toFixed(2)}` : 
+                `$${basePrice.toLocaleString('en-US')}`;
+
+            document.getElementById('sheet-crypto-price').textContent = mockPrice;
+            
+            const iconDiv = document.getElementById('sheet-crypto-icon');
+            iconDiv.textContent = icon;
+            iconDiv.className = 'w-12 h-12 flex items-center justify-center rounded-full text-white text-2xl font-bold shadow-lg'; 
+            iconDiv.style.backgroundColor = color; 
+
+            const percentageElement = document.getElementById('sheet-crypto-percentage');
+            percentageElement.textContent = percentage + ' (24h)';
+            
+            if (percentage.startsWith('+')) {
+                percentageElement.classList.remove('text-red-600', 'text-soft-text');
+                percentageElement.classList.add('text-green-600');
+            } else if (percentage.startsWith('-')) {
+                percentageElement.classList.remove('text-green-600', 'text-soft-text');
+                percentageElement.classList.add('text-red-600');
+            } else {
+                 percentageElement.classList.remove('text-green-600', 'text-red-600');
+                 percentageElement.classList.add('text-soft-text');
+            }
+
+            // 2. Generar y Dibujar Gráfico
+            const chartData = generateMockData(basePrice);
+            drawChart(chartData, 'crypto-chart', color); 
+            
+            // 3. Abre el modal
+            document.getElementById('crypto-details-sheet').classList.add('modal-open');
+            document.getElementById('overlay').classList.add('overlay-active');
+            document.getElementById('main-content').style.filter = 'blur(3px)';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function openTransactionModal(action) {
+            closeAllDrawers();
+            
+            const titleEl = document.getElementById('transaction-modal-title');
+            const contentEl = document.getElementById('transaction-modal-content');
+            const buttonEl = document.getElementById('transaction-modal-button');
+
+            titleEl.textContent = action;
+            contentEl.innerHTML = '';
+
+            let htmlContent = '';
+
+            // Contenido dinámico para cada acción general
+            switch(action) {
+                case 'Enviar':
+                    htmlContent = `
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-soft-text mb-1">Monto a Enviar ($)</label>
+                            <input type="number" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500" placeholder="Ej: 50.00">
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-soft-text mb-1">Dirección de Destino</label>
+                            <input type="text" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500" placeholder="0x... o email">
+                        </div>
+                        <p class="text-xs text-soft-text mt-2">Tu saldo disponible es $3,875.00.</p>
+                    `;
+                    buttonEl.textContent = 'Confirmar Enviar';
+                    buttonEl.classList.remove('hidden');
+                    break;
+                case 'Recibir':
+                    htmlContent = `
+                        <p class="text-sm text-dark-text mb-4">Comparte esta dirección o escanea el código QR para recibir fondos.</p>
+                        <div class="flex justify-center mb-6">
+                            <div class="w-40 h-40 bg-gray-300 flex items-center justify-center rounded-lg text-lg font-semibold text-soft-text">
+                                [QR CODE]
+                            </div>
+                        </div>
+                        <p class="break-all text-xs font-mono text-center text-dark-text bg-gray-100 p-2 rounded-lg">
+                            bc1qf2m8p...
+                        </p>
+                        <p class="text-xs text-soft-text text-center mt-2">La billetera solo acepta BTC, ETH y USDC.</p>
+                    `;
+                    buttonEl.textContent = 'Cerrar';
+                    buttonEl.classList.remove('hidden');
+                    break;
+                case 'Recargar':
+                     htmlContent = `
+                        <p class="text-sm text-dark-text mb-4">Selecciona el método de recarga (ej. Tarjeta de Crédito).</p>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-soft-text mb-1">Monto a Recargar ($)</label>
+                            <input type="number" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500" placeholder="Mínimo $10.00">
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-soft-text mb-1">Tarjeta de Pago</label>
+                            <select class="w-full p-3 border border-gray-300 rounded-lg focus:ring-purple-500 focus:border-purple-500">
+                                <option>VISA **** 3245</option>
+                                <option>Mastercard **** 8899</option>
+                            </select>
+                        </div>
+                        <p class="text-xs text-soft-text mt-2">Se aplicará una comisión del 1.5%.</p>
+                    `;
+                    buttonEl.textContent = 'Confirmar Recarga';
+                    buttonEl.classList.remove('hidden');
+                    break;
+                case 'Más':
+                    // Contenido de la ventana "Más"
+                    htmlContent = `
+                        <div class="space-y-3">
+                            <button class="w-full drawer-item border border-gray-100 hover:bg-gray-100 justify-start" onclick="openFunctionalModal('swap-modal')">
+                                <span class="icon-circle bg-blue-500/10 text-blue-600 text-2xl mr-4">🔄</span>
+                                <span class="font-medium text-dark-text">Intercambiar Criptos</span>
+                            </button>
+                            <button class="w-full drawer-item border border-gray-100 hover:bg-gray-100 justify-start" onclick="openFunctionalModal('withdrawal-modal')">
+                                <span class="icon-circle bg-green-500/10 text-green-600 text-2xl mr-4">💵</span>
+                                <span class="font-medium text-dark-text">Retirar a Banco</span>
+                            </button>
+                            <button class="w-full drawer-item border border-gray-100 hover:bg-gray-100 justify-start" onclick="openFunctionalModal('bill-pay-modal')">
+                                <span class="icon-circle bg-purple-500/10 text-purple-600 text-2xl mr-4">🧾</span>
+                                <span class="font-medium text-dark-text">Pagar Servicios</span>
+                            </button>
+                        </div>
+                    `;
+                    buttonEl.textContent = 'Ver Opciones';
+                    buttonEl.classList.add('hidden'); // Ocultamos el botón "Confirmar" genérico
+                    break;
+            }
+
+            contentEl.innerHTML = htmlContent;
+
+            // 3. Abre el modal
+            document.getElementById('transaction-modal').classList.add('modal-open');
+            document.getElementById('overlay').classList.add('overlay-active');
+            document.getElementById('main-content').style.filter = 'blur(3px)';
+            document.body.style.overflow = 'hidden';
+        }
+
+        function openBuySellModal(action, cryptoName) {
+            closeAllDrawers();
+            
+            const isBuying = action === 'Comprar';
+            const titleEl = document.getElementById('buy-sell-modal-title');
+            const buttonEl = document.getElementById('buy-sell-modal-button');
+            const unitEl = document.getElementById('buy-sell-unit');
+
+            titleEl.textContent = `${action} ${cryptoName}`;
+            
+            // Actualizar texto del botón dinámicamente
+            buttonEl.textContent = `Confirmar ${action}`;
+            
+            // Estilo del botón (verde para comprar, rojo para vender)
+            buttonEl.classList.remove('bg-green-500', 'hover:bg-green-600', 'bg-red-500', 'hover:bg-red-600', 'shadow-green-300', 'shadow-red-300');
+            
+            if (isBuying) {
+                buttonEl.classList.add('bg-green-500', 'hover:bg-green-600', 'shadow-green-300');
+                unitEl.textContent = 'USD'; // Compras con USD
+            } else {
+                buttonEl.classList.add('bg-red-500', 'hover:bg-red-600', 'shadow-red-300');
+                unitEl.textContent = cryptoName === 'Stablecoin' ? 'USDC' : cryptoName.slice(0, 3).toUpperCase(); // Vendes cripto
+            }
+
+            // MOCK: Actualizar métricas del modal de compra/venta
+            let price = 'N/A';
+            let balance = '$3,875';
+            if (cryptoName === 'Bitcoin') { price = '$55,000'; balance = '0.035 BTC'; }
+            else if (cryptoName === 'Ethereum') { price = '$3,500'; balance = '1.5 ETH'; }
+            else if (cryptoName === 'Stablecoin') { price = '$1.00'; balance = '1,000 USDC'; }
+
+            document.getElementById('buy-sell-metric-price').textContent = price;
+            // Si estás comprando, muestras el saldo en USD. Si estás vendiendo, el saldo de la cripto.
+            document.getElementById('buy-sell-metric-balance').textContent = isBuying ? '$3,875' : balance;
+
+
+            // Abre el modal
+            document.getElementById('buy-sell-modal').classList.add('modal-open');
+            document.getElementById('overlay').classList.add('overlay-active');
+            document.getElementById('main-content').style.filter = 'blur(3px)';
+            document.body.style.overflow = 'hidden';
+
+            // Lógica para calcular total estimado (ejemplo simple)
+            const amountInput = document.getElementById('amount-input');
+            amountInput.value = ''; // Limpiar el campo
+            document.getElementById('buy-sell-total').textContent = '$0.00';
+            document.getElementById('buy-sell-fee').textContent = '$0.00';
+
+            amountInput.oninput = function() {
+                const amount = parseFloat(this.value) || 0;
+                const currentPrice = parseFloat(price.replace(/[$,]/g, '')) || 1;
+                const feeRate = 0.005; 
+                let totalAmount = 0;
+                let fee = 0;
+
+                if (isBuying) {
+                    // Comprar (pago en USD, el input es la cantidad en USD)
+                    fee = amount * feeRate;
+                    totalAmount = amount + fee;
+                } else {
+                    // Vender (pago en cripto, el input es la cantidad de cripto)
+                    const valueInUSD = amount * currentPrice;
+                    fee = valueInUSD * feeRate;
+                    totalAmount = valueInUSD - fee;
+                }
+                
+                document.getElementById('buy-sell-total').textContent = `$${totalAmount.toFixed(2)}`;
+                document.getElementById('buy-sell-fee').textContent = `$${fee.toFixed(2)}`;
+            };
+        }
+
+        // Asegúrate de que el gráfico se redibuje si la ventana cambia de tamaño (para responsividad)
+        window.addEventListener('resize', () => {
+            const cryptoDetailsModal = document.getElementById('crypto-details-sheet');
+            if (cryptoDetailsModal.classList.contains('modal-open')) {
+                // Si el modal de detalles de cripto está abierto, redibujar el gráfico
+                const currentName = document.getElementById('sheet-crypto-name').textContent;
+                let data = {};
+                if (currentName === 'Bitcoin') { data = {price: 55000, color: '#F7931A'}; }
+                else if (currentName === 'Ethereum') { data = {price: 3500, color: '#8A2BE2'}; }
+                else if (currentName === 'Stablecoin') { data = {price: 1.00, color: '#2A72E5'}; }
+                
+                if (data.color) {
+                    const chartData = generateMockData(data.price);
+                    drawChart(chartData, 'crypto-chart', data.color);
+                }
+            }
+        });
+        
+        // Inicializa la vista por defecto al cargar
+        window.onload = () => {
+             // Oculta el scroll del cuerpo mientras se carga
+             document.body.style.overflow = 'hidden'; 
+             
+             // Espera 5 segundos antes de ocultar la pantalla de carga y mostrar la app
+             setTimeout(hideSplashScreen, 5000); 
+        };
+    </script>
+    
+</body>
+</html>
